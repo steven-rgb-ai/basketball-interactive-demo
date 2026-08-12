@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Basketball Demo</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --text: #f5f7fb;
+      --muted: #aab3c2;
+      --accent: #ff8a00;
+      --accent-2: #ffb04a;
+      --border: rgba(255,255,255,.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top, rgba(255,138,0,.12), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(1180px, 100%);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 4vw, 38px);
+      letter-spacing: -0.02em;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .action-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .action-label {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      margin-bottom: 2px;
+    }
+
+    .action-btn {
+      appearance: none;
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.18);
+      padding: 18px 14px;
+      font-size: 17px;
+      font-weight: 750;
+      cursor: pointer;
+      color: white;
+      background: rgba(25,30,39,.95);
+      transition:
+        transform .15s ease,
+        background .15s ease,
+        border-color .15s ease,
+        opacity .15s ease;
+    }
+
+    .action-btn:not(:disabled):hover {
+      transform: translateY(-2px);
+      border-color: rgba(255,176,74,.85);
+      background: rgba(255,138,0,.24);
+    }
+
+    .action-btn.primary {
+      background: var(--accent);
+      color: #111;
+      border-color: transparent;
+    }
+
+    .action-btn.primary:not(:disabled):hover {
+      background: var(--accent-2);
+    }
+
+    .action-btn:disabled {
+      cursor: not-allowed;
+      opacity: .34;
+      filter: grayscale(.6);
+      transform: none;
+    }
+
+    .ready .action-btn:not(:disabled) {
+      box-shadow: 0 0 0 1px rgba(255,138,0,.12);
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 70px rgba(0,0,0,.45);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .ready-badge {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #111;
+      background: var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    .ready-badge.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .small-btn {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: #151922;
+      color: white;
+      font-size: 14px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .small-btn:hover {
+      border-color: rgba(255,176,74,.7);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .error {
+      margin-top: 12px;
+      display: none;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(200,40,40,.14);
+      border: 1px solid rgba(255,90,90,.28);
+      color: #ffd6d6;
+      font-size: 14px;
+    }
+
+    .error.visible { display: block; }
+
+    @media (max-width: 760px) {
+      body { padding: 12px; }
+
+      .content {
+        grid-template-columns: 1fr;
+      }
+
+      .action-panel {
+        order: 2;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .action-label {
+        grid-column: 1 / -1;
+      }
+
+      .action-btn {
+        padding: 13px 8px;
+        font-size: 14px;
+      }
+
+      .status {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="topbar">
+      <h1>Choose the Play</h1>
+      <div id="status" class="status">Playing Dribble…</div>
+    </div>
+
+    <div id="content" class="content">
+      <aside class="action-panel" aria-label="Basketball play choices">
+        <div id="actionLabel" class="action-label">Available after dribbling</div>
+
+        <button class="action-btn" data-play="pass" disabled>
+          🏀 Pass
+        </button>
+
+        <button class="action-btn" data-play="shoot" disabled>
+          🎯 Shoot
+        </button>
+
+        <button class="action-btn primary" data-play="dunk" disabled>
+          🔥 Slam Dunk
+        </button>
+      </aside>
+
+      <section class="stage">
+        <video
+          id="video"
+          playsinline
+          preload="auto"
+          controls
+        ></video>
+
+        <div id="readyBadge" class="ready-badge">
+          Choose the next play
+        </div>
+      </section>
+    </div>
+
+    <div class="controls">
+      <div>
+        <button id="restartBtn" class="small-btn">↻ Replay Dribble</button>
+      </div>
+      <span class="hint">
+        After each action, the demo returns to the final dribble frame.
+      </span>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+  </main>
+
+  <script>
+    const video = document.getElementById('video');
+    const statusEl = document.getElementById('status');
+    const errorBox = document.getElementById('errorBox');
+    const restartBtn = document.getElementById('restartBtn');
+    const actionLabel = document.getElementById('actionLabel');
+    const readyBadge = document.getElementById('readyBadge');
+    const content = document.getElementById('content');
+    const actionButtons = [...document.querySelectorAll('[data-play]')];
+
+    const clips = {
+      dribble: 'dribble.mp4',
+      pass: 'pass.mp4',
+      shoot: 'shoot.mp4',
+      dunk: 'dunk.mp4'
+    };
+
+    let currentClip = 'dribble';
+    let choicesUnlocked = false;
+    let dribbleEndTime = 0;
+
+    function labelFor(name) {
+      return {
+        dribble: 'Dribble',
+        pass: 'Pass',
+        shoot: 'Shoot',
+        dunk: 'Slam Dunk'
+      }[name] || name;
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.classList.add('visible');
+    }
+
+    function clearError() {
+      errorBox.textContent = '';
+      errorBox.classList.remove('visible');
+    }
+
+    function setChoicesUnlocked(unlocked) {
+      choicesUnlocked = unlocked;
+
+      actionButtons.forEach(button => {
+        button.disabled = !unlocked;
+      });
+
+      if (unlocked) {
+        actionLabel.textContent = 'Choose the next play';
+        readyBadge.classList.add('visible');
+        content.classList.add('ready');
+      } else {
+        actionLabel.textContent = 'Available after dribbling';
+        readyBadge.classList.remove('visible');
+        content.classList.remove('ready');
+      }
+    }
+
+    async function playClip(name) {
+      clearError();
+      currentClip = name;
+      setChoicesUnlocked(false);
+
+      statusEl.textContent = 'Playing ' + labelFor(name) + '…';
+
+      video.pause();
+      video.src = clips[name];
+      video.load();
+
+      try {
+        await video.play();
+      } catch (err) {
+        statusEl.textContent = 'Press Play to start ' + labelFor(name);
+      }
+    }
+
+    function returnToDribbleEnd() {
+      clearError();
+      currentClip = 'dribble';
+      setChoicesUnlocked(false);
+
+      video.pause();
+      video.src = clips.dribble;
+      video.load();
+
+      const seekToEndFrame = () => {
+        // Stay just before the true end so the browser reliably displays the final frame.
+        const safeEnd = Math.max(
+          0,
+          (dribbleEndTime || video.duration || 0) - 0.04
+        );
+
+        video.currentTime = safeEnd;
+
+        const onSeeked = () => {
+          video.pause();
+          setChoicesUnlocked(true);
+          statusEl.textContent = 'Choose another play';
+          video.removeEventListener('seeked', onSeeked);
+        };
+
+        video.addEventListener('seeked', onSeeked);
+
+        // Fallback for browsers that do not emit seeked reliably on local files.
+        setTimeout(() => {
+          if (!choicesUnlocked) {
+            video.pause();
+            setChoicesUnlocked(true);
+            statusEl.textContent = 'Choose another play';
+          }
+        }, 500);
+      };
+
+      if (video.readyState >= 1) {
+        seekToEndFrame();
+      } else {
+        video.addEventListener('loadedmetadata', seekToEndFrame, { once: true });
+      }
+    }
+
+    video.addEventListener('loadedmetadata', () => {
+      if (currentClip === 'dribble' && Number.isFinite(video.duration)) {
+        dribbleEndTime = video.duration;
+      }
+    });
+
+    video.addEventListener('ended', () => {
+      if (currentClip === 'dribble') {
+        dribbleEndTime = video.duration || dribbleEndTime;
+        setChoicesUnlocked(true);
+        statusEl.textContent = 'Dribble complete — choose the next play';
+      } else {
+        statusEl.textContent = labelFor(currentClip) + ' complete';
+        returnToDribbleEnd();
+      }
+    });
+
+    video.addEventListener('play', () => {
+      if (currentClip === 'dribble' && video.currentTime < (video.duration || Infinity) - 0.1) {
+        setChoicesUnlocked(false);
+      }
+    });
+
+    video.addEventListener('error', () => {
+      showError(
+        'Could not load "' + clips[currentClip] +
+        '". Make sure index.html and all four MP4 files are in the same basketball-demo folder and the filenames match exactly.'
+      );
+      statusEl.textContent = 'Video file not found';
+    });
+
+    actionButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        if (!choicesUnlocked) return;
+        playClip(button.dataset.play);
+      });
+    });
+
+    restartBtn.addEventListener('click', () => {
+      playClip('dribble');
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key.toLowerCase() === 'r') {
+        playClip('dribble');
+        return;
+      }
+
+      if (!choicesUnlocked) return;
+
+      if (event.key === '1') playClip('pass');
+      if (event.key === '2') playClip('shoot');
+      if (event.key === '3') playClip('dunk');
+    });
+
+    playClip('dribble');
+  </script>
+</body>
+</html>
